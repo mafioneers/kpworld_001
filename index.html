@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="description" content="탑다운 픽셀 RPG 스타일로 만든 자기소개 페이지 - 작은 마을을 걸어 다니며 집·연구소·체육관·우체통에서 이야기를 들어 보세요.">
+<title>KP World · 픽셀 자기소개</title>
+<style>
+:root{
+  --bg:#1b1b2f; --panel:#f8f1e0; --panel-edge:#c9bda0; --ink:#2b2233;
+  --accent:#e94560; --accent2:#3d7bd9; --gold:#ffd166;
+  --btn:#3a3a5c; --btn-edge:#22223a;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;height:100%;background:var(--bg);color:#fff;
+  font-family:"Galmuri11","Galmuri9","DungGeunMo","NeoDunggeunmo","Neo둥근모","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;}
+body{overflow:hidden;-webkit-user-select:none;user-select:none;}
+body.simple-mode{overflow:auto;-webkit-user-select:text;user-select:text;}
+#app{position:relative;height:100%;display:flex;flex-direction:column;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);}
+body.simple-mode #app{height:auto;min-height:100%;}
+
+/* ---- HUD (좌상단 타이틀 / 우상단 '간단히 보기' 버튼) ---- */
+#hud{position:absolute;top:8px;left:8px;right:8px;z-index:20;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;}
+#hud>*{pointer-events:auto;}
+.title{font-size:13px;letter-spacing:1px;background:rgba(27,27,47,.8);padding:6px 8px;border:2px solid #fff;box-shadow:3px 3px 0 #000;line-height:1;}
+.title small{display:block;font-size:10px;opacity:.85;margin-top:6px;letter-spacing:0;}
+.pxbtn{font:inherit;font-size:12px;color:#fff;background:var(--btn);border:2px solid #fff;
+  box-shadow:0 4px 0 var(--btn-edge),3px 7px 0 #000;padding:9px 12px;cursor:pointer;line-height:1;}
+.pxbtn:hover{background:#4a4a74;}
+.pxbtn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--btn-edge),3px 4px 0 #000;}
+.pxbtn:focus-visible{outline:3px solid var(--gold);outline-offset:2px;}
+
+/* ---- 게임 영역 ---- */
+#game{flex:1;display:flex;flex-direction:column;min-height:0;}
+#stage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:54px 8px 8px;}
+body.touch #stage{padding-top:64px;}
+#screen{display:block;background:#0d0d18;image-rendering:pixelated;image-rendering:crisp-edges;
+  box-shadow:0 0 0 3px #000,0 0 0 5px #3a3a5c;}
+
+/* ---- 하단 대화창 ---- */
+#dialog{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;width:min(92%,640px);z-index:10;
+  background:var(--panel);color:var(--ink);border:4px solid var(--ink);
+  box-shadow:inset 0 0 0 3px var(--panel),inset 0 0 0 6px var(--panel-edge),0 6px 0 rgba(0,0,0,.55);
+  padding:16px 18px 14px;display:none;}
+#dialog.open{display:block;}
+#dlg-name{position:absolute;top:-15px;left:12px;background:var(--accent);color:#fff;font-size:11px;padding:5px 9px;border:3px solid var(--ink);box-shadow:2px 2px 0 rgba(0,0,0,.4);line-height:1;}
+#dlg-text{font-size:14px;line-height:1.65;min-height:3.3em;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;}
+#dlg-next{position:absolute;right:14px;bottom:6px;font-size:12px;color:var(--accent);animation:blink 1s steps(2) infinite;}
+@keyframes blink{50%{opacity:0;}}
+
+/* ---- 모바일용 화면 방향키 + A/B 버튼 ---- */
+#controls{display:none;position:relative;flex:0 0 auto;height:160px;padding:8px 12px;}
+body.touch #controls{display:block;}
+#controls button{font:inherit;color:#fff;padding:0;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none;}
+.dpad{position:absolute;left:18px;bottom:14px;width:138px;height:138px;}
+.dpad button{position:absolute;width:46px;height:46px;background:var(--btn);border:2px solid #fff;box-shadow:0 4px 0 var(--btn-edge);font-size:16px;}
+.dpad .up{left:46px;top:0;}.dpad .down{left:46px;top:92px;}.dpad .left{left:0;top:46px;}.dpad .right{left:92px;top:46px;}
+.dpad .center{left:46px;top:46px;background:var(--btn-edge);border-color:var(--btn);box-shadow:none;pointer-events:none;}
+.ab{position:absolute;right:18px;bottom:22px;width:160px;height:116px;}
+.ab button{position:absolute;width:64px;height:64px;border-radius:50%;border:3px solid #fff;font-size:20px;font-weight:bold;box-shadow:0 5px 0 #000;}
+.ab .a{right:0;top:0;background:var(--accent);}
+.ab .b{left:0;top:46px;background:var(--accent2);}
+.ab span{position:absolute;bottom:-18px;left:0;right:0;text-align:center;font-size:10px;opacity:.7;}
+#controls button.pressed{transform:translateY(3px);box-shadow:none;filter:brightness(1.25);}
+
+/* ---- 간단히 보기 (일반 페이지) ---- */
+#simple{display:none;max-width:760px;margin:0 auto;padding:76px 20px 48px;color:#f0eee6;line-height:1.7;}
+body.simple-mode #game{display:none;}
+body.simple-mode #simple{display:block;}
+#simple h1{font-size:22px;margin:0 0 6px;letter-spacing:1px;}
+#simple h1 span{font-size:13px;color:var(--gold);margin-left:10px;letter-spacing:0;}
+#simple .lead{font-size:13px;opacity:.8;margin:0 0 22px;}
+#simple section{background:#242447;border:3px solid #fff;box-shadow:5px 5px 0 #000;padding:16px 18px 14px;margin:0 0 20px;}
+#simple h2{margin:0 0 10px;font-size:16px;color:var(--gold);display:flex;align-items:center;gap:10px;}
+#simple h2 small{font-size:11px;color:#aab;font-weight:normal;}
+#simple h2 img{height:34px;width:auto;image-rendering:pixelated;image-rendering:crisp-edges;}
+#simple p{margin:6px 0;font-size:14px;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;}
+#simple .foot{font-size:11px;opacity:.6;margin-top:28px;text-align:center;}
+@media (max-width:480px){
+  .title{font-size:11px;}
+  .pxbtn{font-size:11px;padding:8px 10px;}
+  #dlg-text{font-size:13px;}
+  #simple{padding-top:68px;}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <div class="title">KP WORLD<small id="hint">방향키 이동 · Z 조사 · X 닫기</small></div>
+    <button id="toggle-view" class="pxbtn" type="button" aria-pressed="false">간단히 보기</button>
+  </div>
+
+  <div id="game">
+    <div id="stage">
+      <canvas id="screen" width="320" height="240" aria-label="픽셀 마을 게임 화면 (방향키로 이동, Z로 조사)"></canvas>
+      <div id="dialog" role="dialog" aria-live="polite">
+        <div id="dlg-name"></div>
+        <div id="dlg-text"></div>
+        <div id="dlg-next">▼</div>
+      </div>
+    </div>
+    <div id="controls" aria-label="터치 컨트롤">
+      <div class="dpad">
+        <button type="button" class="up" data-key="up" aria-label="위로 이동">▲</button>
+        <button type="button" class="left" data-key="left" aria-label="왼쪽으로 이동">◀</button>
+        <button type="button" class="center" tabindex="-1" aria-hidden="true"></button>
+        <button type="button" class="right" data-key="right" aria-label="오른쪽으로 이동">▶</button>
+        <button type="button" class="down" data-key="down" aria-label="아래로 이동">▼</button>
+      </div>
+      <div class="ab">
+        <button type="button" class="b" data-key="b" aria-label="B 버튼: 닫기">B</button>
+        <button type="button" class="a" data-key="a" aria-label="A 버튼: 조사">A</button>
+        <span>A 조사 · B 닫기</span>
+      </div>
+    </div>
+  </div>
+
+  <main id="simple"></main>
+</div>
+
+<script>
+'use strict';
+/* =====================================================================
+ * 1. 콘텐츠 데이터 — 게임 대화창과 "간단히 보기" 페이지가 함께 사용한다.
+ *    [대괄호] 안의 문구를 실제 내용으로 바꾸면 된다.
+ * ===================================================================== */
+const CONTENT = [
+  { id:'house', name:'집', label:'소개', pages:[
+    '어서 오세요! 여기는 제 집이에요.',
+    '저는 [이름]입니다.\n[한 줄 자기소개를 여기에 적어 주세요.]',
+    '[관심사 · 취미 · 좋아하는 것 자리표시 텍스트]',
+  ]},
+  { id:'lab', name:'연구소', label:'업무', pages:[
+    '연구소에 오신 것을 환영합니다.',
+    '현재 [회사/팀]에서 [직무]를 맡고 있어요.\n[주요 업무 자리표시 텍스트]',
+    '[기술 스택 · 경력 자리표시 텍스트]',
+  ]},
+  { id:'gym', name:'체육관', label:'프로젝트', pages:[
+    '체육관에서는 프로젝트를 단련합니다!',
+    '[프로젝트 1] — [한 줄 설명 자리표시]',
+    '[프로젝트 2] — [한 줄 설명 자리표시]',
+    '[프로젝트 3] — [한 줄 설명 자리표시]',
+  ]},
+  { id:'mailbox', name:'우체통', label:'연락처', pages:[
+    '편지를 남기시겠어요?',
+    '이메일: [email@example.com]\nGitHub: [github.com/아이디]',
+    '[블로그 · SNS 등 연락처 자리표시 텍스트]',
+  ]},
+];
+const SIGNS = {
+  welcome:{ name:'표지판', pages:['KP 월드에 오신 것을 환영합니다!', '방향키로 걸어 다니고,\n건물이나 표지판 앞에서 A(Z)를 눌러 보세요.'] },
+  house:{ name:'표지판', pages:['◀ 집 (소개)'] },
+  lab:{ name:'표지판', pages:['▲ 연구소 (업무)'] },
+  gym:{ name:'표지판', pages:['▶ 체육관 (프로젝트)'] },
+};
+const INTRO = { name:'안내', pages:['안녕하세요! 작은 마을을 돌아다니며\n저에 대해 알아가 보세요.', '건물이나 표지판 앞에서 A(Z)를 누르면\n이야기를 들을 수 있어요.'] };
+
+/* =====================================================================
+ * 2. 팔레트와 스프라이트 도구 — 모든 도트는 코드로 직접 찍는다.
+ * ===================================================================== */
+const PAL = {
+  k:'#2b2233', w:'#ffffff',
+  h:'#3b2a20', H:'#5a3d2b',              // 머리카락
+  s:'#f3c9a0', S:'#d9a577', e:'#2b2233', // 피부, 눈
+  b:'#3d7bd9', B:'#2b5aa8',              // 상의
+  p:'#4a4a6a', P:'#33334a', f:'#2b2233', // 바지, 신발
+  g:'#6ab04c', G:'#8bd45f', d:'#3e8b36', D:'#26622a', // 풀, 나뭇잎
+  t:'#a06a3a', T:'#6b4222',              // 나무 줄기, 목재
+  r:'#e94560', R:'#b32d44', y:'#ffd166', o:'#f4a261',
+  c:'#7fdcff', C:'#3d8bd9', W:'#f8f1e0',
+  x:'#9aa5b1', X:'#5c6773', m:'#c9bda0',
+};
+function makeCanvas(w, h) { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; return cv; }
+function makeSprite(rows, pal = PAL) {
+  const h = rows.length, w = rows[0].length, cv = makeCanvas(w, h), c = cv.getContext('2d');
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const ch = rows[y][x]; if (ch === '.' || ch === ' ') continue;
+    c.fillStyle = pal[ch] || '#ff00ff'; c.fillRect(x, y, 1, 1);
+  }
+  return cv;
+}
+function flipH(src) {
+  const cv = makeCanvas(src.width, src.height), c = cv.getContext('2d');
+  c.translate(src.width, 0); c.scale(-1, 1); c.drawImage(src, 0, 0); return cv;
+}
+function R(c, x, y, w, h, col) { c.fillStyle = col; c.fillRect(x, y, w, h); }
+
+/* ---- 플레이어 (16x16, 4방향 · 걷기 프레임) ---- */
+const P_HEAD_FRONT = [
+  '......kkkk......',
+  '....kkhhhhkk....',
+  '...khhhhhhhhk...',
+  '...khhHhhhhhk...',
+  '...khsssssshk...',
+  '...ksessssesk...',
+  '...kssssssssk...',
+  '....kSssssSk....',
+];
+const P_HEAD_BACK = [
+  '......kkkk......',
+  '....kkhhhhkk....',
+  '...khhhhhhhhk...',
+  '...khhhhhhhhk...',
+  '...khhhhhhhhk...',
+  '...khhhhhhhhk...',
+  '...khHhhhhHhk...',
+  '....kSssssSk....',
+];
+const P_HEAD_SIDE = [
+  '......kkkk......',
+  '....kkhhhhkk....',
+  '...khhhhhhhhk...',
+  '...khhhhhhhhk...',
+  '...ksshhhhhhk...',
+  '...kesshhhhhk...',
+  '...kssshhhhhk...',
+  '....kSsskhhk....',
+];
+const P_BODY_FRONT = ['.....kbbbbk.....', '....kbbbbbbk....', '...ksbbbbbbsk...', '...kskBBBBksk...'];
+const P_BODY_SIDE  = ['.....kbbbbk.....', '....kbbbbbbk....', '....kbbsbbbk....', '....kBBkBBBk....'];
+const P_LEGS_STAND = ['.....kppppk.....', '.....kpkkpk.....', '....kffkkffk....', '....kkk..kkk....'];
+const P_LEGS_WALK  = ['.....kppppk.....', '.....kpkkpk.....', '....kffk.kfk....', '....kkkk.kkk....'];
+const P_LEGS_SIDE_STAND = ['.....kppppk.....', '.....kppppk.....', '.....kfffk......', '.....kkkkk......'];
+const P_LEGS_SIDE_WALK  = ['.....kppppk.....', '....kpkkkkpk....', '...kffk..kffk...', '...kkkk..kkkk...'];
+
+const D0 = makeSprite([...P_HEAD_FRONT, ...P_BODY_FRONT, ...P_LEGS_STAND]);
+const D1 = makeSprite([...P_HEAD_FRONT, ...P_BODY_FRONT, ...P_LEGS_WALK]);
+const U0 = makeSprite([...P_HEAD_BACK, ...P_BODY_FRONT, ...P_LEGS_STAND]);
+const U1 = makeSprite([...P_HEAD_BACK, ...P_BODY_FRONT, ...P_LEGS_WALK]);
+const L0 = makeSprite([...P_HEAD_SIDE, ...P_BODY_SIDE, ...P_LEGS_SIDE_STAND]);
+const L1 = makeSprite([...P_HEAD_SIDE, ...P_BODY_SIDE, ...P_LEGS_SIDE_WALK]);
+// 프레임: [서기, 걷기A, 걷기B] — 걷기 순서는 0 → 1 → 0 → 2
+const PLAYER_SPRITES = {
+  down:  [D0, D1, flipH(D1)],
+  up:    [U0, U1, flipH(U1)],
+  left:  [L0, L1, L1],
+  right: [flipH(L0), flipH(L1), flipH(L1)],
+};
+
+/* ---- 타일 · 소품 (16x16) ---- */
+const TREE = makeSprite([
+  '.....kkkkkk.....',
+  '...kkGGGGddkk...',
+  '..kGGGGGdddddk..',
+  '.kGGGGGddddddDk.',
+  '.kGGGGdddddddDk.',
+  'kGGGGddddddddDDk',
+  'kGGGdddddddddDDk',
+  'kGGdddddddddDDDk',
+  '.kGddddddddDDDk.',
+  '.kdddddddddDDDk.',
+  '..kkddddddDDkk..',
+  '....kkkttkkk....',
+  '......kTtk......',
+  '......kTtk......',
+  '.....kkTttk.....',
+  '.....kkkkkk.....',
+]);
+const FENCE = makeSprite([
+  '................',
+  '................',
+  '..kk........kk..',
+  '.kttk......kttk.',
+  '.ktTk......ktTk.',
+  'kttttttttttttttk',
+  'ktTTTTTTTTTTTTtk',
+  'kkkkkkkkkkkkkkkk',
+  '.ktTk......ktTk.',
+  '.ktTk......ktTk.',
+  'kttttttttttttttk',
+  'kTTTTTTTTTTTTTTk',
+  'kkkkkkkkkkkkkkkk',
+  '.ktTk......ktTk.',
+  '.kkkk......kkkk.',
+  '................',
+]);
+const ROCK = makeSprite([
+  '................',
+  '................',
+  '................',
+  '......kkkk......',
+  '....kkxxxxkk....',
+  '...kxxxxxxxxk...',
+  '..kxxxxxxxxxxk..',
+  '..kxxxXxxxxXxk..',
+  '..kxxxxxxxXXxk..',
+  '.kxxxxxXXXXXXxk.',
+  '.kxXXXXXXXXXXXk.',
+  '..kXXXXXXXXXXk..',
+  '...kkkkkkkkkk...',
+  '................',
+  '................',
+  '................',
+]);
+const MAILBOX = makeSprite([
+  '................',
+  '.....kkkkkk.....',
+  '....krrrrrrk....',
+  '...krrrrrrrrk...',
+  '...krRRRRRRrk...',
+  '...krkkkkkkrk...',
+  '...krrrrrrrrk...',
+  '...krrwwwwrrk...',
+  '...krrrrrrrrk...',
+  '...kRRRRRRRRk...',
+  '...kkkkkkkkkk...',
+  '.....kxXxk......',
+  '.....kxXxk......',
+  '.....kxXxk......',
+  '....kkxXxkk.....',
+  '....kkkkkkk.....',
+]);
+const SIGN = makeSprite([
+  '................',
+  '.kkkkkkkkkkkkkk.',
+  'kttttttttttttttk',
+  'kttkkkkkkkkkkttk',
+  'kttttttttttttttk',
+  'kttkkkkkkkkttttk',
+  'kttttttttttttttk',
+  'kTTTTTTTTTTTTTTk',
+  '.kkkkkkkkkkkkkk.',
+  '......ktTk......',
+  '......ktTk......',
+  '......ktTk......',
+  '......ktTk......',
+  '.....kktTkk.....',
+  '.....kkkkkk.....',
+  '................',
+]);
+const HINT_BUBBLE = makeSprite([
+  '..kkkk..',
+  '.kwwwwk.',
+  'kwwkkwwk',
+  'kwwkkwwk',
+  'kwwkkwwk',
+  'kwwwwwwk',
+  'kwwkkwwk',
+  '.kwwwwk.',
+  '..kkkk..',
+  '...kk...',
+]);
+
+/* ---- 바닥 타일 (절차적으로 생성) ---- */
+function makeGrass(seed) {
+  const cv = makeCanvas(16, 16), c = cv.getContext('2d');
+  R(c, 0, 0, 16, 16, PAL.g);
+  // 고정 패턴의 풀 잎 — 시드별로 위치를 다르게
+  const spots = [[2, 3], [9, 2], [13, 6], [5, 9], [11, 12], [1, 13], [7, 6], [14, 14]];
+  spots.forEach(([x, y], i) => {
+    const px = (x + seed * 3 + i) % 16, py = (y + seed * 5) % 16;
+    R(c, px, py, 1, 2, i % 3 === 0 ? PAL.G : PAL.d);
+  });
+  return cv;
+}
+function makePath() {
+  const cv = makeCanvas(16, 16), c = cv.getContext('2d');
+  R(c, 0, 0, 16, 16, '#d9b98a');
+  [[1, 2], [6, 5], [12, 3], [3, 10], [9, 12], [14, 9], [7, 14]].forEach(([x, y]) => R(c, x, y, 2, 1, '#c8a877'));
+  [[4, 7], [11, 6], [13, 13]].forEach(([x, y]) => R(c, x, y, 1, 1, '#e8cfa5'));
+  return cv;
+}
+function makeWater(frame) {
+  const cv = makeCanvas(16, 16), c = cv.getContext('2d');
+  R(c, 0, 0, 16, 16, PAL.C);
+  const waves = frame ? [[1, 3], [9, 5], [4, 10], [12, 13]] : [[3, 2], [11, 6], [6, 11], [13, 12]];
+  waves.forEach(([x, y]) => { R(c, x, y, 4, 1, PAL.c); R(c, x + 1, y + 1, 2, 1, '#2f6fb8'); });
+  return cv;
+}
+function makeFlowers(base) {
+  const cv = makeCanvas(16, 16), c = cv.getContext('2d');
+  c.drawImage(base, 0, 0);
+  [[3, 4, PAL.r], [10, 3, PAL.y], [6, 11, PAL.w], [12, 10, PAL.o]].forEach(([x, y, col]) => {
+    R(c, x, y - 1, 1, 1, col); R(c, x - 1, y, 3, 1, col); R(c, x, y + 1, 1, 1, col); R(c, x, y, 1, 1, PAL.y === col ? PAL.o : PAL.y);
+    R(c, x, y + 2, 1, 2, PAL.d);
+  });
+  return cv;
+}
+function makeTallGrass(base) {
+  const cv = makeCanvas(16, 16), c = cv.getContext('2d');
+  c.drawImage(base, 0, 0);
+  for (let x = 1; x < 16; x += 3) { R(c, x, 6 + (x % 2) * 2, 1, 9, PAL.d); R(c, x + 1, 8 - (x % 2) * 2, 1, 7, PAL.D); }
+  return cv;
+}
+const GRASS = [makeGrass(0), makeGrass(1), makeGrass(2)];
+const TILES = {
+  grass: GRASS,
+  path: makePath(),
+  water: [makeWater(0), makeWater(1)],
+  over: { T: TREE, '#': FENCE, o: ROCK, '*': makeFlowers(GRASS[1]), ',': makeTallGrass(GRASS[2]) },
+};
+
+/* ---- 건물 (코드로 직접 그린 도트 건물) ---- */
+function drawHouse() {                         // 64x48, 4x3 타일
+  const cv = makeCanvas(64, 48), c = cv.getContext('2d'), K = PAL.k;
+  R(c, 45, 2, 10, 14, K); R(c, 46, 3, 8, 12, PAL.x); R(c, 46, 3, 8, 2, PAL.X);        // 굴뚝
+  for (let y = 0; y < 22; y++) {                                                       // 박공 지붕
+    const l = Math.max(1, 23 - y), r = Math.min(63, 41 + y);
+    R(c, l, y, r - l, 1, y % 5 === 4 ? PAL.R : PAL.r);
+    R(c, l - 1, y, 1, 1, K); R(c, r, y, 1, 1, K);
+  }
+  R(c, 0, 22, 64, 2, K); R(c, 1, 22, 62, 1, PAL.R);                                    // 처마
+  R(c, 2, 24, 60, 24, K); R(c, 3, 24, 58, 23, PAL.W); R(c, 3, 44, 58, 3, PAL.m);         // 벽 · 기단
+  R(c, 27, 31, 12, 17, K); R(c, 28, 32, 10, 16, PAL.t); R(c, 28, 32, 10, 1, PAL.T); R(c, 35, 40, 2, 2, PAL.y); // 문
+  [8, 46].forEach(x => {                                                               // 창문
+    R(c, x - 1, 40, 14, 2, PAL.t);
+    R(c, x, 30, 12, 10, K); R(c, x + 1, 31, 10, 8, PAL.c); R(c, x + 2, 32, 3, 2, PAL.w);
+    R(c, x + 5, 31, 2, 8, K); R(c, x + 1, 34, 10, 2, K);
+  });
+  return cv;
+}
+function drawLab() {                           // 80x48, 5x3 타일
+  const cv = makeCanvas(80, 48), c = cv.getContext('2d'), K = PAL.k;
+  c.drawImage(makeSprite(['.kkkk.', 'kxxxxk', '.kxxk.', '..kk..']), 63, 0);          // 접시 안테나
+  R(c, 65, 4, 2, 8, K);
+  R(c, 0, 10, 80, 6, K); R(c, 1, 11, 78, 4, PAL.X); R(c, 1, 11, 78, 1, PAL.x);         // 옥상 슬래브
+  R(c, 2, 16, 76, 32, K); R(c, 3, 16, 74, 31, '#9fb4c7'); R(c, 3, 16, 74, 2, '#c5d3e0'); R(c, 3, 44, 74, 3, PAL.X); // 벽
+  [8, 22, 50, 64].forEach(x => {                                                       // 긴 유리창
+    R(c, x, 22, 10, 12, K); R(c, x + 1, 23, 8, 10, PAL.c); R(c, x + 1, 23, 3, 3, PAL.w); R(c, x + 1, 28, 8, 1, PAL.C);
+  });
+  R(c, 33, 28, 14, 20, K); R(c, 34, 29, 12, 18, PAL.c); R(c, 39, 29, 2, 18, K); R(c, 34, 29, 12, 1, PAL.w); // 유리 자동문
+  c.drawImage(makeSprite(['..kkkk..', '...kk...', '...kk...', '..kcck..', '.kccccck', 'kcCCCCck', 'kCCCCCCk', '.kkkkkk.']), 36, 18); // 플라스크 간판
+  return cv;
+}
+function drawGym() {                           // 80x48, 5x3 타일
+  const cv = makeCanvas(80, 48), c = cv.getContext('2d'), K = PAL.k;
+  R(c, 4, 0, 72, 5, K); R(c, 5, 1, 70, 3, PAL.o);                                      // 지붕 상단 캡
+  R(c, 0, 4, 80, 14, K);                                                               // 줄무늬 차양 지붕
+  for (let x = 1; x < 79; x++) R(c, x, 5, 1, 12, Math.floor((x - 1) / 6) % 2 ? PAL.o : PAL.y);
+  R(c, 1, 5, 78, 1, '#fff2c2');
+  R(c, 2, 18, 76, 30, K); R(c, 3, 18, 74, 29, '#e67e22'); R(c, 3, 18, 74, 2, '#f8b26a'); R(c, 3, 44, 74, 3, '#a85a12'); // 벽
+  [8, 16, 58, 66].forEach(x => { R(c, x, 24, 8, 6, K); R(c, x + 1, 25, 6, 4, PAL.c); }); // 작은 창
+  R(c, 29, 26, 22, 22, K); R(c, 30, 27, 20, 20, PAL.R); R(c, 39, 27, 2, 20, K); R(c, 30, 27, 20, 1, PAL.r); // 이중문
+  R(c, 36, 36, 2, 2, PAL.y); R(c, 42, 36, 2, 2, PAL.y);
+  c.drawImage(makeSprite(['kk....kk', 'kxk..kxk', 'kxkkkkxk', 'kxxxxxxk', 'kxkkkkxk', 'kxk..kxk', 'kk....kk']), 36, 19); // 아령 간판
+  return cv;
+}
+const BUILDING_SPRITES = { house: drawHouse(), lab: drawLab(), gym: drawGym(), mailbox: MAILBOX, sign: SIGN };
+
+/* =====================================================================
+ * 3. 마을 맵 · 오브젝트 · 충돌
+ *    T 나무  ~ 물  # 울타리  o 바위  * 꽃  , 풀숲  : 길  . 잔디
+ * ===================================================================== */
+const TILE = 16, VIEW_W = 20, VIEW_H = 15;
+const MAP_ROWS = [
+  'TTTTTTTTTTTTTTTTTTTTTTTTTT',
+  'T.......T...:.........T..T',
+  'T.*.....T...:...........*T',
+  'T...........:............T',
+  'T*..........:............T',
+  'T...........:...:.......*T',
+  'T.###:##....:...:........T',
+  'T....:......:...:........T',
+  'T.::::::::::::::::::::::.T',
+  'T........:..:...:.....T..T',
+  'T........:..:...:........T',
+  'T...........:............T',
+  'T.~~~~......:.........,,,T',
+  'T.~~~~......:........,,,,T',
+  'T.~~~~......:.........,,.T',
+  'T.~~~~.T....:............T',
+  'T...........:.......T....T',
+  'T.o.......:::::.......o..T',
+  'T....*...................T',
+  'TTTTTTTTTTTTTTTTTTTTTTTTTT',
+];
+const MAP_W = MAP_ROWS[0].length, MAP_H = MAP_ROWS.length;
+const SOLID_TILES = new Set(['T', '~', '#', 'o']);
+
+// tx, ty: 타일 좌표 / w, h: 타일 단위 크기 (발자국 전체가 충돌 + 상호작용 대상)
+const OBJECTS = [
+  { id:'house',        sprite:'house',   tx:3,  ty:3,  w:4, h:3, content:CONTENT[0] },
+  { id:'lab',          sprite:'lab',     tx:14, ty:2,  w:5, h:3, content:CONTENT[1] },
+  { id:'gym',          sprite:'gym',     tx:14, ty:11, w:5, h:3, content:CONTENT[2] },
+  { id:'mailbox',      sprite:'mailbox', tx:9,  ty:11, w:1, h:1, content:CONTENT[3] },
+  { id:'sign-welcome', sprite:'sign',    tx:13, ty:9,  w:1, h:1, content:SIGNS.welcome },
+  { id:'sign-house',   sprite:'sign',    tx:7,  ty:7,  w:1, h:1, content:SIGNS.house },
+  { id:'sign-lab',     sprite:'sign',    tx:17, ty:6,  w:1, h:1, content:SIGNS.lab },
+  { id:'sign-gym',     sprite:'sign',    tx:13, ty:12, w:1, h:1, content:SIGNS.gym },
+];
+function tileAt(tx, ty) { return (tx < 0 || ty < 0 || tx >= MAP_W || ty >= MAP_H) ? 'T' : MAP_ROWS[ty][tx]; }
+function objectAt(tx, ty) {
+  for (const o of OBJECTS) if (tx >= o.tx && tx < o.tx + o.w && ty >= o.ty && ty < o.ty + o.h) return o;
+  return null;
+}
+function isBlocked(tx, ty) { return SOLID_TILES.has(tileAt(tx, ty)) || objectAt(tx, ty) !== null; }
+
+/* =====================================================================
+ * 4. 입력 — PC: 방향키 + Z(A) / X(B), 모바일: 화면 버튼
+ * ===================================================================== */
+const input = { held: { up:false, down:false, left:false, right:false, a:false, b:false }, pressed: { a:false, b:false, up:false, down:false, left:false, right:false } };
+const KEYMAP = { ArrowUp:'up', ArrowDown:'down', ArrowLeft:'left', ArrowRight:'right', KeyZ:'a', KeyX:'b', Enter:'a', Space:'a', Escape:'b' };
+function setKey(name, down) {
+  if (!(name in input.held)) return;
+  if (down && !input.held[name]) input.pressed[name] = true;   // 아주 짧은 탭도 한 프레임은 인식
+  input.held[name] = down;
+}
+function releaseAll() {
+  for (const k in input.held) input.held[k] = false;
+  document.querySelectorAll('#controls button.pressed').forEach(b => b.classList.remove('pressed'));
+}
+window.addEventListener('keydown', e => {
+  const k = KEYMAP[e.code]; if (!k || simpleMode || e.metaKey || e.ctrlKey || e.altKey) return;
+  e.preventDefault(); setKey(k, true);
+});
+window.addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k) setKey(k, false); });
+window.addEventListener('blur', releaseAll);
+document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
+
+document.querySelectorAll('#controls button[data-key]').forEach(btn => {
+  const key = btn.dataset.key;
+  const press = e => { e.preventDefault(); btn.classList.add('pressed'); setKey(key, true); };
+  const release = e => { e.preventDefault(); btn.classList.remove('pressed'); setKey(key, false); };
+  btn.addEventListener('pointerdown', press);
+  btn.addEventListener('pointerup', release);
+  btn.addEventListener('pointercancel', release);
+  btn.addEventListener('pointerleave', release);
+  btn.addEventListener('contextmenu', e => e.preventDefault());
+});
+const isTouch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+if (isTouch) {
+  document.body.classList.add('touch');
+  document.getElementById('hint').textContent = '십자키 이동 · A 조사 · B 닫기';
+}
+
+/* =====================================================================
+ * 5. 플레이어 (타일 단위 이동) · 카메라
+ * ===================================================================== */
+const DIRS = ['up', 'down', 'left', 'right'];
+const DIRV = { up:[0, -1], down:[0, 1], left:[-1, 0], right:[1, 0] };
+const SPEED = 72; // px/s
+const player = { tx:12, ty:9, x:12 * TILE, y:9 * TILE, dir:'down', moving:false, mx:0, my:0, progress:0, animT:0 };
+
+function updatePlayer(dt) {
+  let budget = SPEED * dt;
+  while (budget > 0) {
+    if (!player.moving) {
+      if (dialog.open) break;
+      const dir = DIRS.find(d => input.held[d] || input.pressed[d]);
+      if (!dir) { player.animT = 0; break; }
+      player.dir = dir;
+      const [dx, dy] = DIRV[dir];
+      if (isBlocked(player.tx + dx, player.ty + dy)) { player.animT = 0; break; }
+      player.moving = true; player.mx = dx; player.my = dy; player.progress = 0;
+    }
+    const take = Math.min(TILE - player.progress, budget);
+    player.progress += take; budget -= take; player.animT += take / SPEED;
+    if (player.progress >= TILE) { player.tx += player.mx; player.ty += player.my; player.moving = false; player.progress = 0; }
+  }
+  player.x = player.tx * TILE + (player.moving ? player.mx * player.progress : 0);
+  player.y = player.ty * TILE + (player.moving ? player.my * player.progress : 0);
+}
+function facingObject() { const [dx, dy] = DIRV[player.dir]; return objectAt(player.tx + dx, player.ty + dy); }
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+function camera() {
+  return {
+    x: clamp(Math.round(player.x + TILE / 2 - VIEW_W * TILE / 2), 0, MAP_W * TILE - VIEW_W * TILE),
+    y: clamp(Math.round(player.y + TILE / 2 - VIEW_H * TILE / 2), 0, MAP_H * TILE - VIEW_H * TILE),
+  };
+}
+
+/* =====================================================================
+ * 6. 하단 대화창 (타자 효과, A: 다음/닫기, B: 닫기)
+ * ===================================================================== */
+const dlgEl = document.getElementById('dialog'), dlgName = document.getElementById('dlg-name'),
+      dlgText = document.getElementById('dlg-text'), dlgNext = document.getElementById('dlg-next');
+const dialog = { open:false, name:'', pages:[], page:0, chars:[], shown:0, timer:0, done:false };
+const CHAR_DELAY = 0.03;
+
+function openDialog(content) {
+  dialog.open = true; dialog.name = content.name; dialog.pages = content.pages; dialog.page = 0;
+  dlgEl.classList.add('open'); startPage();
+}
+function startPage() {
+  dialog.chars = Array.from(dialog.pages[dialog.page]); dialog.shown = 0; dialog.timer = 0; dialog.done = false;
+  dlgName.textContent = dialog.name; dlgText.textContent = ''; dlgNext.style.visibility = 'hidden';
+}
+function finishPage() {
+  dialog.done = true; dialog.shown = dialog.chars.length; dlgText.textContent = dialog.chars.join('');
+  dlgNext.textContent = dialog.page < dialog.pages.length - 1 ? '▼' : '■'; dlgNext.style.visibility = 'visible';
+}
+function closeDialog() { dialog.open = false; dlgEl.classList.remove('open'); }
+function updateDialog(dt) {
+  if (!dialog.done) {
+    dialog.timer += dt;
+    const n = Math.min(dialog.chars.length, Math.floor(dialog.timer / CHAR_DELAY));
+    if (n !== dialog.shown) { dialog.shown = n; dlgText.textContent = dialog.chars.slice(0, n).join(''); }
+    if (n >= dialog.chars.length) finishPage();
+  }
+  if (input.pressed.b) { closeDialog(); return; }
+  if (input.pressed.a) {
+    if (!dialog.done) finishPage();
+    else if (dialog.page < dialog.pages.length - 1) { dialog.page++; startPage(); }
+    else closeDialog();
+  }
+}
+
+/* =====================================================================
+ * 7. 렌더링
+ * ===================================================================== */
+const canvas = document.getElementById('screen'), ctx = canvas.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+const WALK_SEQ = [0, 1, 0, 2];
+
+function render(now) {
+  const cam = camera();
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const tx0 = Math.floor(cam.x / TILE), ty0 = Math.floor(cam.y / TILE), waterFrame = Math.floor(now / 500) % 2;
+  for (let ty = ty0; ty <= ty0 + VIEW_H && ty < MAP_H; ty++) {
+    for (let tx = tx0; tx <= tx0 + VIEW_W && tx < MAP_W; tx++) {
+      const ch = MAP_ROWS[ty][tx], dx = tx * TILE - cam.x, dy = ty * TILE - cam.y;
+      if (ch === '~') { ctx.drawImage(TILES.water[waterFrame], dx, dy); continue; }
+      if (ch === ':') { ctx.drawImage(TILES.path, dx, dy); continue; }
+      ctx.drawImage(TILES.grass[(tx * 7 + ty * 13) % 3], dx, dy);
+      const over = TILES.over[ch]; if (over) ctx.drawImage(over, dx, dy);
+    }
+  }
+  for (const o of OBJECTS) ctx.drawImage(BUILDING_SPRITES[o.sprite], o.tx * TILE - cam.x, o.ty * TILE - cam.y);
+
+  const fi = player.moving ? WALK_SEQ[Math.floor(player.animT / 0.12) % 4] : 0;
+  const px = Math.round(player.x - cam.x), py = Math.round(player.y - cam.y) - (fi ? 1 : 0);
+  ctx.drawImage(PLAYER_SPRITES[player.dir][fi], px, py);
+
+  if (!dialog.open && !player.moving && facingObject()) {          // 조사 가능 표시
+    ctx.drawImage(HINT_BUBBLE, px + 4, py - 13 + Math.round(Math.sin(now / 200)));
+  }
+}
+
+/* =====================================================================
+ * 8. "간단히 보기" — 게임 없이 전체 내용을 일반 페이지로
+ * ===================================================================== */
+const esc = s => s.replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
+function buildSimplePage() {
+  const main = document.getElementById('simple');
+  let html = '<h1>KP WORLD <span>자기소개</span></h1><p class="lead">게임을 하지 않아도 마을의 모든 이야기를 한 번에 볼 수 있는 페이지입니다.</p>';
+  for (const c of CONTENT) {
+    html += `<section id="s-${c.id}"><h2><img src="${BUILDING_SPRITES[c.sprite || c.id].toDataURL()}" alt="">${esc(c.label)}<small>${esc(c.name)}</small></h2>`;
+    html += c.pages.map(p => `<p>${esc(p)}</p>`).join('') + '</section>';
+  }
+  html += '<p class="foot">"게임으로 보기" 버튼을 누르면 마을로 돌아갑니다.</p>';
+  main.innerHTML = html;
+}
+let simpleMode = false;
+const toggleBtn = document.getElementById('toggle-view');
+function setSimpleMode(on) {
+  simpleMode = on; releaseAll();
+  document.body.classList.toggle('simple-mode', on);
+  toggleBtn.textContent = on ? '게임으로 보기' : '간단히 보기';
+  toggleBtn.setAttribute('aria-pressed', String(on));
+  if (on) window.scrollTo(0, 0); else resize();
+}
+toggleBtn.addEventListener('click', () => setSimpleMode(!simpleMode));
+
+/* =====================================================================
+ * 9. 화면 크기 · 메인 루프 · 시작
+ * ===================================================================== */
+const stage = document.getElementById('stage');
+function resize() {
+  const cs = getComputedStyle(stage);
+  const padT = parseFloat(cs.paddingTop), padB = parseFloat(cs.paddingBottom), padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+  const availW = stage.clientWidth - padX, availH = stage.clientHeight - padT - padB;   // HUD 아래 남는 영역
+  let scale = Math.min(availW / canvas.width, availH / canvas.height);
+  if (scale >= 2) scale = Math.floor(scale);                // 큰 화면에서는 정수 배율로 또렷하게
+  scale = Math.max(scale, 0.5);
+  const cw = Math.floor(canvas.width * scale), chh = Math.floor(canvas.height * scale);
+  canvas.style.width = cw + 'px'; canvas.style.height = chh + 'px';
+  dlgEl.style.width = Math.min(cw - 12, 640) + 'px';
+  dlgEl.style.bottom = Math.round(padB + (availH - chh) / 2 + 8) + 'px';
+}
+window.addEventListener('resize', resize);
+
+function update(dt) {
+  if (dialog.open) updateDialog(dt);
+  else if (input.pressed.a) { const o = facingObject(); if (o) openDialog(o.content); }
+  updatePlayer(dt);
+}
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (!simpleMode) { update(dt); render(now); }
+  for (const k in input.pressed) input.pressed[k] = false;
+  requestAnimationFrame(loop);
+}
+
+buildSimplePage();
+resize();
+if (location.hash === '#simple') setSimpleMode(true); else openDialog(INTRO);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
